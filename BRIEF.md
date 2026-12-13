@@ -54,8 +54,8 @@ L'or du flyer est gardé dans les trois (identité de la cliente). Changer avec 
 ## Logo
 **Provisoire** : mot « Fées Net » en Plus Jakarta Sans + étincelle dessinée à la main (SVG). Le vrai logo suit la règle BigBrowser (planche Magnific SVG, nom entier) : en attente de ton accord (compte Magnific : 9 crédits).
 
-## Photos (Freepik, à licencier — rien n'est téléchargé)
-Les emplacements sont légendés sur la page. Chaque photo est utilisée une seule fois.
+## Photos (Freepik, licenciées le 13/12/2026 via Magnific, abonnement Plus, 0 crédit)
+Originaux sous licence, sans filigrane, convertis en webp 1600 et 900 px. Chaque photo est utilisée une seule fois (vérifié par contenu).
 
 | Fichier `assets/img/` | Freepik | Sujet |
 |---|---|---|
