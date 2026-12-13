@@ -387,6 +387,15 @@ select.cl-field__in{appearance:none;background:url("data:image/svg+xml,%3Csvg xm
   .cl-bar__call svg{width:16px;height:16px}
   .cl-bar .cl-btn{justify-content:center;padding:0 20px}
 }
+/* ---------- effet d'écriture des titres (SplitText) ---------- */
+.cl-char{position:relative}
+.cl-char.is-caret::after{content:"";position:absolute;left:100%;top:.12em;bottom:.06em;width:2px;margin-left:.03em;background:currentColor;animation:cl-blink .9s steps(1) infinite}
+@keyframes cl-blink{50%{opacity:0}}
+
+/* ---------- défilement doux (Lenis) ---------- */
+html.lenis,html.lenis body{height:auto}
+html.lenis{scroll-behavior:auto}
+.lenis.lenis-stopped{overflow:clip}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   .cl-hero__trace path{stroke-dashoffset:0}
@@ -831,6 +840,11 @@ select.cl-field__in{appearance:none;background:url("data:image/svg+xml,%3Csvg xm
 
 <nav class="cl-pal" aria-label="Palette (maquette)">Palette <a href="?p=1">1</a><a href="?p=2">2</a><a href="?p=3">3</a></nav>
 
+<script src="assets/js/lenis.min.js"></script>
+<script src="assets/js/gsap.min.js"></script>
+<script src="assets/js/ScrollTrigger.min.js"></script>
+<script src="assets/js/SplitText.min.js"></script>
+<script src="assets/js/CustomEase.min.js"></script>
 <script>
 (function(){
   document.body.classList.remove('no-js');
@@ -852,6 +866,35 @@ select.cl-field__in{appearance:none;background:url("data:image/svg+xml,%3Csvg xm
   if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ var on = es[0].isIntersecting; bar.classList.toggle('is-hidden', on); document.body.classList.toggle('has-hidden-bar', on); }).observe(document.getElementById('devis'));
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* défilement doux (Lenis) + apparitions douces au scroll (GSAP) ; rien ne bouge à l'ouverture */
+  var lenis = null, OFFSET = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  if (!reduce && window.gsap && window.ScrollTrigger && window.SplitText && window.CustomEase && window.Lenis) {
+    gsap.registerPlugin(ScrollTrigger, SplitText, CustomEase);
+    CustomEase.create('soft', '0.22,1,0.36,1');
+    lenis = new Lenis({ lerp: 0.085, anchors: true });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(function(t){ lenis.raf(t * 1000); });
+    gsap.ticker.lagSmoothing(0);
+    /* ce qui est déjà à l'écran au chargement reste immobile */
+    var later = function(el){ return el.getBoundingClientRect().top > innerHeight; };
+    /* titres écrits lettre par lettre, avec un curseur qui suit, quand ils arrivent à l'écran */
+    document.querySelectorAll('.cl-sec h2').forEach(function(h){
+      if (!later(h)) return;
+      var split = SplitText.create(h, { type: 'words,chars', charsClass: 'cl-char' }), caret = null;
+      var each = Math.min(0.038, 1.5 / split.chars.length);
+      gsap.set(split.chars, { autoAlpha: 0 });
+      ScrollTrigger.create({ trigger: h, start: 'top 85%', once: true, onEnter: function(){
+        gsap.to(split.chars, { autoAlpha: 1, duration: 0.05, ease: 'none', stagger: { each: each, onStart: function(){
+          if (caret) caret.classList.remove('is-caret'); caret = this.targets()[0]; caret.classList.add('is-caret');
+        } }, onComplete: function(){ gsap.delayedCall(1.4, function(){ split.revert(); }); } });
+      } });
+    });
+    var items = gsap.utils.toArray('.cl-sec .cl-label, .cl-approach__col, .cl-card, .cl-also, .cl-steps li, .cl-steps__img, .cl-proof__media, .cl-proof__lead, .cl-proof__row, .cl-proof__actions, .cl-zones__media, .cl-zones__item, .cl-quote__bar, .cl-faq__item, .cl-close__card, .cl-foot__top').filter(later);
+    gsap.set(items, { autoAlpha: 0, y: 28 });
+    ScrollTrigger.batch(items, { start: 'top 88%', once: true, onEnter: function(b){ gsap.to(b, { autoAlpha: 1, y: 0, duration: 1.1, ease: 'soft', stagger: 0.08, clearProps: 'transform' }); } });
+    addEventListener('load', function(){ ScrollTrigger.refresh(); });
+  }
+
   /* hairlines draw slowly once they reach the middle of the screen */
   var rules = document.querySelectorAll('.cl-rule');
   if (reduce || !('IntersectionObserver' in window)) { rules.forEach(function(r){ r.classList.add('is-drawn'); }); }
@@ -862,7 +905,7 @@ select.cl-field__in{appearance:none;background:url("data:image/svg+xml,%3Csvg xm
 
   /* mobile menu */
   var menu = document.getElementById('menu'), burger = document.querySelector('.cl-burger'), closeBtn = menu.querySelector('.cl-menu__close');
-  function setMenu(open){ menu.classList.toggle('is-open', open); burger.setAttribute('aria-expanded', open); burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu'); document.documentElement.style.overflow = open ? 'hidden' : ''; if (open) closeBtn.focus(); else burger.focus({preventScroll:true}); }
+  function setMenu(open){ menu.classList.toggle('is-open', open); burger.setAttribute('aria-expanded', open); burger.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu'); document.documentElement.style.overflow = open ? 'hidden' : ''; if (lenis) open ? lenis.stop() : lenis.start(); if (open) closeBtn.focus(); else burger.focus({preventScroll:true}); }
   burger.addEventListener('click', function(){ setMenu(true); });
   closeBtn.addEventListener('click', function(){ setMenu(false); });
   menu.querySelectorAll('a').forEach(function(a){ a.addEventListener('click', function(){ setMenu(false); }); });
@@ -905,11 +948,13 @@ select.cl-field__in{appearance:none;background:url("data:image/svg+xml,%3Csvg xm
     }
     return true;
   }
+  /* retour en haut du devis : Lenis compte déjà le scroll-padding-top, on calcule la cible à la main */
+  function top(){ var y = document.getElementById('devis').getBoundingClientRect().top + scrollY - OFFSET; if (lenis) lenis.scrollTo(y); else scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' }); }
   form.addEventListener('change', function(){ sum(); hint.textContent = ''; });
   form.addEventListener('submit', function(e){
     e.preventDefault();
     if (!check()) return;
-    if (step < 3) { show(step + 1); document.getElementById('devis').scrollIntoView({behavior: reduce ? 'auto' : 'smooth'}); return; }
+    if (step < 3) { show(step + 1); top(); return; }
     form.querySelector('[data-done-name]').textContent = val('nom').trim().split(' ')[0];
     form.querySelector('[data-done-tel]').textContent = val('tel');
     /* the request goes to Fées Net's WhatsApp, already written */
@@ -922,7 +967,7 @@ select.cl-field__in{appearance:none;background:url("data:image/svg+xml,%3Csvg xm
     form.querySelector('[data-done-wa]').href = wa;
     try { window.open(wa, '_blank', 'noopener'); } catch (err) {}
     show('done');
-    document.getElementById('devis').scrollIntoView({behavior: reduce ? 'auto' : 'smooth'});
+    top();
   });
   prev.addEventListener('click', function(){ if (step > 1) show(step - 1); });
   form.querySelector('[data-reset]').addEventListener('click', function(){ form.reset(); sumImg.src = 'assets/img/saumur-chateau-900.webp'; sum(); ['nom','tel','etab','email'].forEach(function(n){ fieldErr(n,''); }); show(1); });
